@@ -7,15 +7,25 @@ import { RIDDLE_K } from './riddles.js';
 
 export const FINAL_K = RIDDLE_K;
 
-// 門（要件6.4 の試作の課題）。chord は門の響き（説明用）
+// 門（2026-11-27 発案者と決定：案3「章をたどって段を上げ、最後に逆向き」）。
+// 門ごとに前の章をたどる：盾＝第1章（2本の比）、剣＝第2章（三和音）、鎧＝第3章（光と影）。
+// - given：門の辺2本（選べない）。answer：開く弦（謎の答えと同じ長さ）
+// - loose：その門のそばに置かれた弦（わな。半音違い・オクターブ違いの同音など。その門でだけ選べ、差し出すとなくなる）
+// - 門の響き（下の gateSound。「門の響きを聞く」で鳴らす長さ）：ふつうは given＋answer。鎧の門は光の響き（given＋light）を鳴らすが、開くのは鏡写しの影（answer）
+// - light：鎧の門の光の弦（第3章の終わりに拾う 10）。差し出すと光の和音が鳴り、門は一瞬光るが開かない
+// - buildUp：門の辺2本を先に鳴らしてから3音を鳴らす（盾の門。足りない1本を聞かせる）
+// chord は開いたときの響き（説明用。基準は大きさ12の鐘＝ファ4）
 export const GATES = Object.freeze([
-  Object.freeze({ art: 'shield', name: '盾', given: Object.freeze([6, 8]), answer: 9, reward: 6, chord: 'B♭・C・F（sus4）' }),
-  Object.freeze({ art: 'sword', name: '剣', given: Object.freeze([4, 6]), answer: 5, reward: 6, chord: 'F・A♭・C（Fm）' }),
-  Object.freeze({ art: 'armor', name: '鎧', given: Object.freeze([3, 6]), answer: 4, reward: 'scroll', chord: 'F・C・F' })
+  Object.freeze({ art: 'shield', name: '盾', given: Object.freeze([6, 12]), answer: 9, loose: Object.freeze([17, 19]), buildUp: true, reward: 6, chord: 'ファ5・ファ4・シ♭4（8度と4度）' }),
+  Object.freeze({ art: 'sword', name: '剣', given: Object.freeze([4, 6]), answer: 5, loose: Object.freeze([19, 20]), reward: 6, chord: 'ド6・ファ5・ラ♭5（Fm）' }),
+  Object.freeze({ art: 'armor', name: '鎧', given: Object.freeze([12, 15]), answer: 18, light: 10, loose: Object.freeze([17, 19]), reward: 'scroll', chord: 'ファ4・レ♭4・シ♭3（B♭m。門が鳴らすのは光の D♭）' })
 ]);
+// 門の響き（「門の響きを聞く」で鳴らす長さ）
+export const gateSound = g => [...g.given, g.light ?? g.answer];
 
-// おとりの辺：第2章・第3章の終わりで、精霊が「もう1本、落ちていた弦」を拾う（Q-13。2026-11-15 発案者）
-export const DECOY_BY_CHAPTER = Object.freeze({ sword: 7, armor: 10 });
+// おとりの辺：第2章・第3章の終わりで、精霊が「もう1本、落ちていた弦」を拾う（Q-13）。
+// 2026-11-27：第2章を 7 → 3 に（剣の門で澄んだ「ファ・ド・ファ」が鳴るのに開かない、わなにする）。10 は鎧の門の光の弦
+export const DECOY_BY_CHAPTER = Object.freeze({ sword: 3, armor: 10 });
 
 // 扉：同じ長さ2本を直角に開く（報酬の辺6・6）
 export const DOOR_EDGE = 6;

@@ -5,11 +5,15 @@
 import { svg } from './svg.js';
 import { woodDefs, woodBar, part, PIN } from './instrument-parts.js';
 import { storyArt } from '../content/story.js';
-import { GATES, FINAL_K } from '../content/final.js';
+import { GATES, FINAL_K, gateSound } from '../content/final.js';
 import { TIMBRES } from '../content/timbres.js';
 import { resultDelayMs } from './timing.js';
+import { drawClosed } from './triangle-view.js';
+import { colorOf } from '../core/color.js';
+import { len } from '../core/length.js';
 
-const W = 320, ROW = 40, TOP = 8;
+// 2026-11-27：門ごとにそばの弦が加わり行が増えたので、1行を少し詰める（40 → 36）
+const W = 320, ROW = 36, TOP = 8;
 const hz = n => FINAL_K / n;
 const GATE_BG = ['temple-three-gates-000', 'temple-three-gates-100', 'temple-three-gates-110', 'temple-three-gates-111'];
 
@@ -27,7 +31,7 @@ export function createFinalScreen({ audio }) {
     img.src = storyArt(art); img.alt = ''; img.className = 'story-layer'; img.style.left = '0'; img.style.top = '0'; img.style.width = '100%';
     picture.replaceChildren(img);
   }
-  // 辺の並び：rows = [{ n, label, given, door }]。given は門の辺（選べない）
+  // 辺の並び：rows = [{ n, label, given, door, key }]。given は門の辺（選べない）。key は選ぶときの印（門では弦の id、扉では手持ちの番号）
   function drawRows(rows) {
     while (bars.firstChild) bars.firstChild.remove();
     woodDefs(bars);
@@ -35,7 +39,7 @@ export function createFinalScreen({ audio }) {
     rows.forEach((r, k) => {
       const y = TOP + 18 + k * ROW, w = Math.max(30, (r.n / max) * 210);
       const p = [16, y], q = [16 + w, y], sp = [p[0] + 8, y - 8], sq = [q[0] - 8, y - 8];
-      const g = svg('g', { class: `riddle-row${r.given ? ' given' : ''}${r.door ? ' door' : ''}`, 'data-k': r.k ?? -1 });
+      const g = svg('g', { class: `riddle-row${r.given ? ' given' : ''}${r.door ? ' door' : ''}`, 'data-k': r.key ?? '' });
       g.append(svg('rect', { x: 4, y: y - ROW / 2 + 1, width: W - 8, height: ROW - 4, rx: 8, class: 'riddle-sel' }));
       g.append(woodBar(p, q, bars));
       g.append(svg('line', { x1: sp[0], y1: sp[1], x2: sq[0], y2: sq[1], class: 'riddle-string' }));
@@ -47,28 +51,42 @@ export function createFinalScreen({ audio }) {
     });
     bars.setAttribute('viewBox', `0 0 ${W} ${TOP + 18 + rows.length * ROW - 10}`);
   }
-  function mark() { for (const row of bars.querySelectorAll('.riddle-row')) row.classList.toggle('chosen', chosen.includes(Number(row.dataset.k))); }
+  function mark() { for (const row of bars.querySelectorAll('.riddle-row')) row.classList.toggle('chosen', chosen.includes(row.dataset.k)); }
+  // 選んでいる弦（門では choices の中から id で探す）
+  const choiceOf = key => P.choices().find(c => c.id === key) ?? null;
+  // 失敗の残り（ノーマル・エキスパート）を案内の最後に添える
+  const livesNote = () => { const n = opts?.lives?.(); return Number.isFinite(n) ? `（失敗の残り ${n} 回）` : ''; };
+  // 鎧の門：光の三角形（光の弦 10 と門の辺）をうっすら見せる（第3章の影の面と同じ考え。2026-11-27 発案者）
+  function drawLightGhost(g) {
+    const box = svg('svg', { class: 'final-ghost', viewBox: '0 0 320 210', 'aria-hidden': 'true' });
+    const ns = [...g.given, g.light];
+    drawClosed(box, ns.map((n, k) => ({ length: len(n), color: colorOf(hz(n)), k })));
+    const fill = box.querySelector('#tri-fill'); // 遊ぶ画面の三角形と同じ名前にしない（色は光から影への三角形と同じ）
+    fill?.removeAttribute('id'); fill?.setAttribute('class', 'mirror-tri-fill');
+    picture.append(box);
+  }
 
   // ---------- 門 ----------
   function showGate() {
     const g = P.current;
     chosen = [];
     picture1(GATE_BG[P.opened.length]);
-    guide.textContent = `${g.name}の門：門の響きを聞いて、同じ和音になる弦を手持ちから1本差し出そう。差し出した弦はなくなります。`;
-    const rows = [
-      ...g.given.map(n => ({ n, label: '門の辺', given: true })),
-      ...P.hand.map((h, k) => ({ n: h.n, label: h.door ? '扉用' : h.tag, door: h.door, k }))
-    ];
-    drawRows(rows);
+    if (g.light) drawLightGhost(g);
+    // 門ごとの案内（2026-11-27 発案者：門ごとに前の章をたどり、段を上げる）
+    const lead = g.light ? 'この門が鳴らすのは光の響き。でも、開くのは響きの影でだけ。'
+      : g.buildUp ? '門の2本は、同じファの1オクターブ違い。あと1本で、澄んだ比の響きに。'
+      : '門の響きと同じ和音になる弦を。';
+    guide.textContent = `${g.name}の門：${lead}手持ちと門のそばの弦から1本差し出そう。差し出した弦はなくなります。${livesNote()}`;
+    showGateRows();
     listen.hidden = false; listen.disabled = false; mine.hidden = !canHearMine(); offer.hidden = false; open.hidden = true; next.hidden = true;
     render();
   }
-  const gateChord = g => [...g.given, g.answer].map(hz);
   function render() {
     mark();
     if (P.atDoor) { open.disabled = chosen.length !== 2; return; }
-    const ok = chosen.length === 1 && !P.hand[chosen[0]]?.door;
-    offer.disabled = !ok; mine.disabled = !ok;
+    const c = chosen.length === 1 ? choiceOf(chosen[0]) : null;
+    const ok = !!c && !c.door;
+    offer.disabled = !ok || busy; mine.disabled = !ok || busy;
   }
 
   // ---------- 扉 ----------
@@ -76,7 +94,7 @@ export function createFinalScreen({ audio }) {
     chosen = [];
     picture1('temple-final-door-closed');
     guide.textContent = '最後の扉：巻物の言葉「ひとしき二本を、直角に開け」。同じ長さの2本を選んで、直角に開こう。';
-    drawRows(P.hand.map((h, k) => ({ n: h.n, label: h.door ? '扉用' : h.tag, door: h.door, k })));
+    drawRows(P.hand.map((h, k) => ({ n: h.n, label: h.door ? '扉用' : '', door: h.door, key: String(k) })));
     listen.hidden = true; mine.hidden = true; offer.hidden = true; open.hidden = false; next.hidden = true;
     render();
   }
@@ -101,26 +119,36 @@ export function createFinalScreen({ audio }) {
   }
 
   // 揺れ終わったら「揺れ」の印を外す（付けたままだと、画面を出し直したときにもう一度揺れる。遊ぶ画面と同じ直し方）
-  picture.addEventListener('animationend', () => picture.classList.remove('shake'));
+  picture.addEventListener('animationend', () => picture.classList.remove('shake', 'flicker'));
   bars.addEventListener('pointerdown', e => {
     const row = e.target.closest('.riddle-row');
     if (!row || !P || busy || row.classList.contains('given')) return;
-    const k = Number(row.dataset.k);
-    if (k < 0) return;
+    const k = row.dataset.k;
+    if (!k) return;
     if (P.atDoor) chosen = chosen.includes(k) ? chosen.filter(x => x !== k) : [...chosen, k].slice(-2);
     else chosen = [k];
-    audio.pluckGut(hz(P.hand[k].n), { sustain: 'cut' });
+    const n = P.atDoor ? P.hand[Number(k)]?.n : choiceOf(k)?.n;
+    if (n) audio.pluckGut(hz(n), { sustain: 'cut' });
     render();
   });
-  listen.addEventListener('click', () => { audio.stopAll(); audio.chord(gateChord(P.current), { timbre: TIMBRES.epiano, duration: 2 }); });
+  // 門の響き。盾の門は、門の2本を先に鳴らしてから3音（足りない1本を聞かせる）。鎧の門は光の響き
+  listen.addEventListener('click', () => {
+    const g = P.current;
+    audio.stopAll();
+    if (g.buildUp) {
+      audio.chord(g.given.map(hz), { timbre: TIMBRES.epiano, duration: 1.1 });
+      audio.chord(gateSound(g).map(hz), { timbre: TIMBRES.epiano, delay: 1.3, duration: 2 });
+    } else audio.chord(gateSound(g).map(hz), { timbre: TIMBRES.epiano, duration: 2 });
+  });
   mine.addEventListener('click', () => {
-    if (chosen.length !== 1) return;
-    audio.stopAll(); audio.chord([...P.current.given, P.hand[chosen[0]].n].map(hz), { timbre: TIMBRES.epiano, duration: 2 });
+    const c = chosen.length === 1 ? choiceOf(chosen[0]) : null;
+    if (!c) return;
+    audio.stopAll(); audio.chord([...P.current.given, c.n].map(hz), { timbre: TIMBRES.epiano, duration: 2 });
   });
   offer.addEventListener('click', () => {
     if (chosen.length !== 1 || busy) return;
     audio.stopAll();
-    const g = P.current, r = P.offer(chosen[0]);
+    const g = P.current, r = P.offerChoice(chosen[0]);
     audio.chord([...g.given, r.used.n].map(hz), { timbre: TIMBRES.epiano, duration: 1.6 });
     // 門が開く・ZAP のときは、和音を鳴らし終えてから紙芝居へ移る（紙芝居は始めに音を止めるため、すぐ移ると音が切れていた）
     const then = r.result === 'open' ? () => opts?.onGateOpen(r) : r.zap.length ? () => opts?.onZap(r.zap) : null;
@@ -130,18 +158,27 @@ export function createFinalScreen({ audio }) {
       waitTimer = setTimeout(() => { busy = false; then(); }, offerRingMs());
       return;
     }
-    guide.textContent = `門は応えません。長さ ${r.used.n} の弦は、門に残りました。もう一度、門の響きを聞いてみよう。`;
-    picture.classList.remove('shake'); void picture.offsetWidth; picture.classList.add('shake'); // 揺れ終わったら外す（下の animationend）
+    // 間違えたとき：ノーマル・エキスパートは失敗の残りを1つ使う（流れの側。2026-11-27 発案者）。使い切ったら流れの側がゲームオーバーを出す
+    if (opts?.onWrong?.(r) === 'over') return;
+    if (r.light) {
+      // 鎧の門で光の弦：光の和音が鳴り、門は一瞬光るが開かない（揺らさない。ここが捻り）
+      guide.textContent = `門が一瞬、光りました。でも、開きません。光の響きでは、この門は開かないようです。長さ ${r.used.n} の弦は、門に残りました。${livesNote()}`;
+      picture.classList.remove('flicker'); void picture.offsetWidth; picture.classList.add('flicker');
+    } else {
+      guide.textContent = `門は応えません。長さ ${r.used.n} の弦は、門に残りました。もう一度、門の響きを聞いてみよう。${livesNote()}`;
+      picture.classList.remove('shake'); void picture.offsetWidth; picture.classList.add('shake'); // 揺れ終わったら外す（下の animationend）
+    }
     showGateRows();
   });
+  // 門の辺2本と、選べる弦（並びは門ごとに混ぜる。札は出さない。扉用は門では選べないので出さない）
   function showGateRows() {
     const g = P.current; chosen = [];
-    drawRows([...g.given.map(n => ({ n, label: '門の辺', given: true })), ...P.hand.map((h, k) => ({ n: h.n, label: h.door ? '扉用' : h.tag, door: h.door, k }))]);
+    drawRows([...g.given.map(n => ({ n, label: '門の辺', given: true })), ...P.choices().filter(c => !c.door).map(c => ({ n: c.n, label: '', key: c.id }))]);
     render();
   }
   open.addEventListener('click', () => {
     if (chosen.length !== 2) return;
-    const [i, j] = chosen, n = P.hand[i].n;
+    const [i, j] = chosen.map(Number), n = P.hand[i].n;
     audio.stopAll();
     if (!P.openDoor(i, j)) {
       guide.textContent = '扉は動きません。同じ長さの2本を選ぼう（巻物「ひとしき二本を」）。';
@@ -158,8 +195,9 @@ export function createFinalScreen({ audio }) {
   $('final-title').addEventListener('click', () => { const cb = opts?.onTitle; stop(); cb?.(); });
 
   // play：FinalPlay。modeId：遊び方（自分の和音を鳴らせるのはフリー・選択プレイだけ）
-  function start(play, { modeId, onGateOpen, onZap, onDoor, onTitle }) {
-    P = play; mode = modeId; opts = { onGateOpen, onZap, onDoor, onTitle };
+  // onWrong(結果)：間違えたとき（'over' を返したらゲームオーバー）。lives()：失敗の残り（数えない遊び方は null）
+  function start(play, { modeId, onGateOpen, onZap, onDoor, onTitle, onWrong = null, lives = null }) {
+    P = play; mode = modeId; opts = { onGateOpen, onZap, onDoor, onTitle, onWrong, lives };
     $('final-place').textContent = '最終章　神殿の奥';
     if (P.atDoor) showDoor(); else showGate();
   }

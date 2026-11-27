@@ -686,7 +686,7 @@ span.chip { display: inline-flex; align-items: center; cursor: default; }
 #tri .ghost-label { fill: var(--gold); font-size: 11px; opacity: 0.8; letter-spacing: 0.08em; }
 
 /* 最終章の門と扉（段階5）。章末の謎と同じ枠組み */
-.final-bars { max-height: 260px; }
+.final-bars { max-height: 300px; }
 .riddle-row.given .riddle-sel { fill: #d9bb6b14; stroke: #d9bb6b55; stroke-dasharray: 4 3; }
 .riddle-row.given .riddle-label { fill: var(--gold); }
 .riddle-row.door { opacity: 0.85; }
@@ -697,6 +697,13 @@ span.chip { display: inline-flex; align-items: center; cursor: default; }
 .final-area { fill: var(--ink); font-size: 13px; font-weight: 700; }
 .riddle-picture.shake { animation: final-shake 0.4s; }
 @keyframes final-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+/* 鎧の門：光の三角形をうっすら（第3章の影の面と同じ考え）。光の弦を差し出すと、門が一瞬光る（2026-11-27 発案者） */
+.final-ghost { position: absolute; left: 27%; top: 18%; width: 46%; height: auto; opacity: 0.38; pointer-events: none; }
+.riddle-picture.flicker { animation: final-flicker 1.4s ease-out; }
+.riddle-picture.flicker .final-ghost { animation: final-ghost-flash 1.4s ease-out; }
+@keyframes final-flicker { 0% { filter: none; } 15% { filter: brightness(1.45) drop-shadow(0 0 18px #ffe6a0); } 100% { filter: none; } }
+@keyframes final-ghost-flash { 15% { opacity: 0.95; } 100% { opacity: 0.38; } }
+@media (prefers-reduced-motion: reduce) { .riddle-picture.flicker, .riddle-picture.flicker .final-ghost { animation: none; } }
 /* 紙芝居の絵に重ねる文字（巻物の言葉。Codex の画面案と同じく明朝で） */
 .story-text { position: absolute; pointer-events: none; text-align: center; }
 .story-text { white-space: pre-line; }

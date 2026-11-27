@@ -171,14 +171,36 @@ export function createFlow({ audio, screens, mono, stage, story, riddle, final, 
     show('story');
     story.play(gateBefore(g.art, g.name, play.opened.length), { title, endLabel: '門へ', onDone: () => playFinal(step, play) });
   }
+  // 最終章の失敗の残り（ノーマル・エキスパートだけ。最終章に入ったときは第3章の続きから）。数えない遊び方は null
+  const countsLives = () => mode === 'normal' || mode === 'expert';
+  const finalLives = () => {
+    if (!run || !countsLives()) return null;
+    const n = run.finalLives ?? (run.ch3 ?? run.ch2)?.livesLeft;
+    return Number.isFinite(n) ? n : null;
+  };
+  // 失敗の残りを1つ使う。使い切ったらゲームオーバーを出して true
+  function spendLife() {
+    const n = finalLives();
+    if (n === null) return false;
+    run.finalLives = Math.max(0, n - 1);
+    saveRun();
+    if (run.finalLives > 0) return false;
+    final.stop();
+    progress.clearContinuous(); run = null;
+    interlude({ eyebrow: '最終章', title: 'ゲームオーバー', lines: ['失敗の上限に達しました。連続プレイを最初から始められます。'], buttons: [['タイトルへ', toTitle, true]] });
+    return true;
+  }
   function playFinal(step, play) {
     show('final');
     final.start(play, {
-      modeId: mode, onTitle: toTitle,
+      modeId: mode, onTitle: toTitle, lives: finalLives,
+      // 門で違う弦を差し出したとき（2026-11-27 発案者：ノーマル・エキスパートは失敗に数える）。ZAP になるときは ZAP の側で1つ使うので、ここでは数えない
+      onWrong: r => (r.zap.length ? null : spendLife() ? 'over' : null),
       onGateOpen: r => {
         const k = GATES.indexOf(r.gate);
         show('story');
-        story.play(gateOpened(k, r.gate.art, r.gate.name, [...r.gate.given, r.gate.answer].map(n => FINAL_K / n), k === GATES.length - 1),
+        const chordOf = g => [...g.given, g.answer].map(n => FINAL_K / n);
+        story.play(gateOpened(k, r.gate.art, r.gate.name, chordOf(r.gate), k === GATES.length - 1, GATES.map(chordOf)),
           { title: '最終章', endLabel: '次へ', onDone: () => gateLoop(step, play) });
       },
       onZap: miss => zap(step, play, miss),
@@ -191,18 +213,7 @@ export function createFlow({ audio, screens, mono, stage, story, riddle, final, 
   // ZAP：失敗の残り（ノーマル・エキスパート）を1つ使い、足りない武具の謎へ。名前を教えるのはフリーだけ（要件6.6）
   function zap(step, play, miss) {
     const names = mode === 'free' ? miss.map(a => GATES.find(g => g.art === a).name).join('と') : null;
-    if (run) {
-      const lives = run.finalLives ?? (run.ch3 ?? run.ch2)?.livesLeft ?? null;
-      if (lives !== null) {
-        run.finalLives = Math.max(0, lives - 1);
-        saveRun();
-        if (run.finalLives <= 0) {
-          progress.clearContinuous(); run = null;
-          interlude({ eyebrow: '最終章', title: 'ゲームオーバー', lines: ['失敗の上限に達しました。連続プレイを最初から始められます。'], buttons: [['タイトルへ', toTitle, true]] });
-          return;
-        }
-      }
-    }
+    if (spendLife()) return;
     show('story');
     story.play(zapSlide(play.opened.length, names), {
       title: '最終章', endLabel: '謎へ戻る',

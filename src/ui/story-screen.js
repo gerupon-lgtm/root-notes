@@ -100,7 +100,7 @@ export function createStoryScreen({ audio }) {
       }, cue.at * 1000));
       // その章のフレーズ（第2章の終わり。曲を作る仕組みは流れの側から渡してもらう）
       if (cue.phrase && opts.phrase) timers.push(setTimeout(() => opts.phrase(), cue.at * 1000));
-      if (cue.chord) timers.push(setTimeout(() => audio.chord(cue.chord, { timbre: TIMBRES.epiano, duration: 2.6 }), cue.at * 1000));
+      if (cue.chord) timers.push(setTimeout(() => audio.chord(cue.chord, { timbre: TIMBRES.epiano, duration: cue.duration ?? 2.6 }), cue.at * 1000));
       // resonate：和音が鳴っているあいだ（2.6秒）、その絵を光らせる（結末 最5 の√2の響き）
       if (cue.resonate) timers.push(setTimeout(() => {
         const el = picture.querySelector(`[data-id="${cue.resonate}"]`);

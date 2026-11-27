@@ -3,7 +3,7 @@
 // その場では正誤を出さない（間違えていたら最終章の ZAP で戻る。要件6.4）。
 // 2026-11-15 発案者が決めたこと（設計メモ 2章）：
 // 1. 声の高さの基準は序章の鐘と同じ（大きさ12の鐘＝ファ。src/content/story.js の BELL_BASE_HZ）。周波数 ＝ K ÷ 長さ
-//    → 盾 9 ＝ 鐘9と同じシ♭、鎧 4 ＝ 鐘8の1オクターブ上のド、剣 5 ＝ ラ♭（要件6.8）
+//    → 盾 9 ＝ 鐘9と同じシ♭、鎧 18 ＝ 鐘9の1オクターブ下のシ♭（2026-11-27 変更。前は 4＝鐘8の1オクターブ上のド）、剣 5 ＝ ラ♭（要件6.8）
 // 2. 声と弦は同じ高さ（オクターブ違いにしない）
 // 3. 声の出方：盾は何度も途切れる、剣は短く一度（暗い音色）、鎧は長く静かに
 // 4. 選ぶ弦は答えを含む4本。答えの近くの高さで、答えのオクターブ違いは入れない
@@ -28,7 +28,7 @@ export const RIDDLES = Object.freeze({
     place: '星空', background: 'stars-night-empty', chapter: '第2章'
   }),
   armor: Object.freeze({
-    id: 'armor', name: '鎧', answer: 4, choices: Object.freeze([3, 4, 5, 6]),
+    id: 'armor', name: '鎧', answer: 18, choices: Object.freeze([17, 18, 19, 20]),
     voice: Object.freeze({ notes: Object.freeze([[0, 2.6]]), level: 0.55, tone: 'clear' }),
     place: '夜の神殿', background: 'temple-entrance-corridor', chapter: '第3章'
   })

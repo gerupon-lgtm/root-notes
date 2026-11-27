@@ -9,9 +9,9 @@ import { FLOW } from '../src/game/flow.js';
 const root = new URL('../', import.meta.url);
 const cents = r => 1200 * Math.log2(r);
 
-test('謎：答えは要件6.4 の長さ（盾9・剣5・鎧4）、候補は4本で答えを含み、答えのオクターブ違いは入れない', () => {
+test('謎：答えは門の答えと同じ長さ（盾9・剣5・鎧18。2026-11-27 鎧を 4 → 18）、候補は4本で答えを含み、答えのオクターブ違いは入れない', () => {
   assert.deepEqual(RIDDLE_IDS, ['shield', 'sword', 'armor']);
-  assert.deepEqual(RIDDLE_IDS.map(id => RIDDLES[id].answer), [9, 5, 4]);
+  assert.deepEqual(RIDDLE_IDS.map(id => RIDDLES[id].answer), [9, 5, 18]);
   for (const id of RIDDLE_IDS) {
     const r = RIDDLES[id];
     assert.equal(r.choices.length, 4, id);

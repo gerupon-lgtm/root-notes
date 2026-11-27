@@ -165,26 +165,50 @@ const HZ = n => (BELL_BASE_HZ * 12) / n; // 謎・鐘と同じ基準の音（長
 export const FINAL_INTRO = Object.freeze([
   Object.freeze({
     id: 'final-1', place: '神殿の奥　三つの門', layers: [gateBg(0), spiritLeft('spirit-normal')],
-    speaker: '弦の精霊', say: '門は、封じられた声でしか開きません。手持ちの弦を1本差し出すと、その弦は門に残ります。似た響きの弦もあります。よく聞き比べて。',
+    speaker: '弦の精霊', say: '門は、封じられた声でしか開きません。手持ちの弦か、門のそばに置かれた弦を1本差し出すと、その弦は門に残ります。半音違いや、1オクターブ違いの同じ音の弦もあります。よく聞き比べて。',
     cues: [{ at: 0.4, bells: [12] }]
   })
 ]);
-// 最2：門の前（武具が門に応えたがっている）。k は門の番号、opened は開いた門の数
+// 最2：門の前（武具が門に応えたがっている）。opened は開いた門の数。
+// 門ごとに前の章をたどる（2026-11-27 発案者）：盾＝2本の比、剣＝三和音、鎧＝光と影（鎧の門だけ2枚で前振り）
+const GATE_WORDS = Object.freeze({
+  shield: '盾の封音が、門に応えたがっています。門の2本は、同じファの1オクターブ違い。あと1本で、澄んだ比の響きになります。',
+  sword: '剣の封音が、門に応えたがっています。今度の門は、3つの音でひとつの和音。門の響きと同じ和音になる弦を。',
+  armor: '鎧の封音が、門に応えたがっています。……でも、この門の響きは、どこか明るすぎます。'
+});
 export function gateBefore(art, name, opened) {
-  return Object.freeze([Object.freeze({
+  const slides = [Object.freeze({
     id: `final-gate-${art}`, place: `神殿の奥　${name}の門`,
     layers: [gateBg(opened), spiritLeft('spirit-listening'), { art: `${art}-sealed`, ...END_ITEM }, { svg: `voice-${art}`, id: 'voice', x: 450, y: 250, w: 400, cls: 'voice-mark' }],
-    speaker: '弦の精霊', say: `${name}の封音が、門に応えたがっています。門の響きと同じ和音になる弦を、手持ちから。`,
+    speaker: '弦の精霊', say: GATE_WORDS[art] ?? `${name}の封音が、門に応えたがっています。`,
     cues: [{ at: 0.4, seal: art }]
-  })]);
+  })];
+  if (art === 'armor') slides.push(Object.freeze({
+    id: 'final-gate-armor-shadow', place: `神殿の奥　${name}の門`, layers: [gateBg(opened), spiritLeft('spirit-normal')],
+    speaker: '弦の精霊', say: 'この門は、光の響きを鳴らしています。でも、開くのは響きの影でだけ。光の三角形を鏡に写した、もうひとつの響きを。',
+    cues: [{ at: 0.3, chord: [HZ(12), HZ(15), HZ(10)] }, { at: 1.9, chord: [HZ(12), HZ(15), HZ(18)] }]
+  }));
+  return Object.freeze(slides);
 }
-// 最3・最3'：門が開く → 門の先の小部屋（武具が封印を解かれた姿で初めて話し、報酬を差し出す）。last は鎧の門（3つ目）か
-export function gateOpened(k, art, name, gateHz, last) {
+// 最3・最3'：門が開く → 門の先の小部屋（武具が封印を解かれた姿で初めて話し、報酬を差し出す）。last は鎧の門（3つ目）か。
+// 開いたときの響きは門ごとに大きくする（2026-11-27 発案者「メリハリ」）：盾＝門の和音＋鐘1つ、剣＝門の和音＋鐘2つ、
+// 鎧＝3つの門の和音を順に（流れの響き）＋鐘3つ。allHz は3つの門の和音（開いた順）
+const OPEN_BELLS = Object.freeze([[9], [8, 12], [9, 12, 6]]);
+function openCues(k, gateHz, allHz) {
+  if (k < 2 || !allHz) return [{ at: 0.3, chord: gateHz }, { at: 1.1, bells: OPEN_BELLS[k] ?? [] }];
+  return [
+    { at: 0.3, chord: allHz[0], duration: 1.1 },
+    { at: 1.3, chord: allHz[1], duration: 1.1 },
+    { at: 2.3, chord: allHz[2], duration: 2.8 },
+    { at: 2.3, bells: OPEN_BELLS[2] }
+  ];
+}
+export function gateOpened(k, art, name, gateHz, last, allHz = null) {
   const reward = art === 'armor' ? { art: 'scroll-closed', x: 380, y: 715, w: 520 } : { art: 'reward-edge-6', x: 470, y: 715, w: 340 };
   const slides = [
     Object.freeze({
       id: `final-open-${art}`, place: `神殿の奥　${name}の門`, layers: [gateBg(k + 1)],
-      narration: `${name}の門が開きました。`, cues: [{ at: 0.3, chord: gateHz }]
+      narration: k === 2 ? `${name}の門が開きました。3つの門の響きが、ひとつの流れになって鳴りわたります。` : `${name}の門が開きました。`, cues: openCues(k, gateHz, allHz)
     }),
     Object.freeze({
       id: `final-room-${art}`, place: `${name}の門の先　小部屋`,
