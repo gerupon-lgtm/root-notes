@@ -48,6 +48,10 @@ export class StringAudio {
   // 最初のタップで呼ぶ。準備できたら true
   unlock() {
     if (!this.ctx) {
+      // iPhone（iOS 17 以降の Safari）：音の種類を「再生」にして、マナーモードでも鳴るようにする（2026-11-27 発案者。
+      // 初期設定の Web Audio はマナーモードに従って鳴らない。iPhone 15 Pro で音が出ないと連絡があった）。
+      // 音を準備する前に設定する。対応していないブラウザでは何もしない
+      try { if (globalThis.navigator && 'audioSession' in globalThis.navigator) globalThis.navigator.audioSession.type = 'playback'; } catch { /* 設定できない端末 */ }
       const ctx = this.createContext();
       if (!ctx) return false;
       this.ctx = ctx;

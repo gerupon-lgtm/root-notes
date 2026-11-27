@@ -126,3 +126,17 @@ test('音：fadeOutAll は鳴っている音をゆっくり消してから止め
   assert.equal(audio.others.size, 0);
   assert.equal(audio.master.gain.value, 0.9);
 });
+
+test('音：最初の準備で、音の種類を「再生」にする（iPhone のマナーモードでも鳴るように。対応していなければ何もしない）', () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const session = { type: 'auto' };
+  Object.defineProperty(globalThis, 'navigator', { value: { audioSession: session }, configurable: true });
+  try {
+    new StringAudio({ createContext: () => fakeAudioContext() }).unlock();
+    assert.equal(session.type, 'playback');
+    Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+    assert.ok(new StringAudio({ createContext: () => fakeAudioContext() }).unlock());
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'navigator', had); else delete globalThis.navigator;
+  }
+});
